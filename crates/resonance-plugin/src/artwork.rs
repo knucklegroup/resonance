@@ -584,6 +584,31 @@ async fn album_cover(artist: &str, album: &str) -> (Option<Artwork>, bool) {
             return (Some(art), false);
         }
     }
+    // A full multi-artist credit ("A, B & C") poisons both iTunes queries:
+    // artistTerm matches compilations and the generic query drowns. Retry
+    // with the headliner alone, which is how catalogs file the album.
+    let headliner = primary_artist(artist);
+    if headliner != artist {
+        let scoped_headliner = format!(
+            "https://itunes.apple.com/search?term={}&entity=album&attribute=artistTerm&limit=25",
+            urlencode(headliner.clone())
+        );
+        let term_headliner = urlencode(format!("{headliner} {album}"));
+        let url_headliner =
+            format!("https://itunes.apple.com/search?term={term_headliner}&entity=album&limit=5");
+        let (scoped_body, generic_body) =
+            tokio::join!(fetch(&scoped_headliner), fetch(&url_headliner));
+        if let Some(body) = scoped_body {
+            if let Some(art) = itunes_hit(&body) {
+                return (Some(art), false);
+            }
+        }
+        if let Some(body) = generic_body {
+            if let Some(art) = itunes_hit(&body) {
+                return (Some(art), false);
+            }
+        }
+    }
     // Then MusicBrainz identity + Cover Art Archive pixels.
     let (cover, down) = match caa_cover(artist, None, Some(album)).await {
         Caa::Hit(a) => return (Some(a), false),
