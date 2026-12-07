@@ -78,19 +78,15 @@ function headliner(artist: string): string {
 }
 
 function creditMembers(credit: string): string[] {
-  const folded = norm(credit)
-    .replace(/[×✕✖＆、]/g, "&")
-    .replace(/ x /g, " & ");
-  const base = folded
+  // Split on hyphens BEFORE norm folds them to spaces: a hyphenated stage
+  // name is one member spelled two ways ("Vishal-Shekhar" vs catalog
+  // "Vishal & Shekhar"), and only the split parts bridge the spellings.
+  const pre = credit.replace(/[-–—×✕✖＆、]/g, "&").replace(/ x /gi, " & ");
+  const base = pre
     .split(/[,/&;]/)
-    .map((m) => m.trim())
+    .map((m) => norm(m).trim())
     .filter((m) => m.length >= 3);
-  // Hyphenated stage names are one member spelled two ways
-  // ("Vishal-Shekhar" vs catalog "Vishal & Shekhar").
-  const parts = base.flatMap((m) =>
-    m.split(/[-–—]/).map((p) => p.trim()).filter((p) => p.length >= 3 && p.length < m.length),
-  );
-  return [...new Set([...base, ...parts])];
+  return [...new Set(base)];
 }
 
 function sharesMember(a: string, b: string): boolean {

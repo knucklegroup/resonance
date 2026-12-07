@@ -372,7 +372,14 @@ fn norm(s: &str) -> String {
             'œ' => 'o',
             c => c,
         })
-        .collect()
+        .collect::<String>()
+        // Punctuation that spells the same work three ways on three
+        // providers ("Ra-One" vs "Ra.One" vs "Ra One") folds to spaces so
+        // comparisons never hinge on a separator choice.
+        .replace(['.', '-', '_', '/'], " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Canonical credit for comparison: diacritics folded, collaboration
@@ -1067,30 +1074,20 @@ async fn innertube_cover(artist: &str, title: &str) -> Option<Artwork> {
 /// Used only alongside an exact title match, so one shared member is
 /// strong identity evidence, not a loose guess.
 fn credit_members(credit: &str) -> Vec<String> {
-    // Same separator folding as credit_key so CJK collabs split too.
-    let folded = norm(credit)
+    // Hyphens become member separators BEFORE norm folds them to spaces:
+    // a hyphenated stage name is one member spelled two ways
+    // ("Vishal-Shekhar" vs catalog "Vishal & Shekhar"), and only the split
+    // parts can bridge the two spellings. The length floor keeps initials
+    // from matching vacuously.
+    let folded = norm(&credit.replace(&['-', '–', '—'][..], "&"))
         .replace(&['×', '✕', '✖', '＆', '、'][..], "&")
         .replace(" x ", " & ");
+    // Same separator folding as credit_key so CJK collabs split too.
     let mut members: Vec<String> = folded
         .split([',', '&', '/', ';'])
         .map(|m| m.trim().to_string())
         .filter(|m| m.len() >= 3)
         .collect();
-    // Hyphenated stage names are one member spelled two ways ("Vishal-Shekhar"
-    // vs catalog "Vishal & Shekhar"): also match on the hyphen-split parts so
-    // an exact title match can still identify the album. Parts keep the
-    // length floor so initials never match vacuously.
-    let mut split_parts: Vec<String> = members
-        .iter()
-        .flat_map(|m| {
-            m.split(['-', '–', '—'])
-                .map(str::trim)
-                .filter(|part| part.len() >= 3 && part.len() < m.len())
-                .map(str::to_string)
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    members.append(&mut split_parts);
     members.sort();
     members.dedup();
     members
@@ -1106,18 +1103,58 @@ fn shares_member(a: &str, b: &str) -> bool {
 
 /// Strip an iTunes edition tag ("Album - Single" -> "Album"). The tag is
 /// store copy, not part of the title, and it defeats exact comparison.
+/// Trailing edition copy that stores append but scrobblers don't
+/// ("Album - Single", "Album (Deluxe Edition)", "Album [Remastered]").
+/// Only pure-edition tokens are stripped: language or mix tags in the
+/// title stay, because they can denote a genuinely different release.
 fn strip_edition_suffix(title: &str) -> String {
-    let t = title.trim_end();
-    let lower = t.to_lowercase();
-    for suffix in [" - single", " - ep"] {
-        if let Some(head) = lower.strip_suffix(suffix) {
-            let head = t[..head.len()].trim_end();
-            if !head.is_empty() {
-                return head.to_string();
+    let mut t = title.trim_end().to_string();
+    loop {
+        let lower = t.to_lowercase();
+        let mut stripped: Option<&str> = None;
+        for suffix in [" - single", " - ep"] {
+            if let Some(head) = lower.strip_suffix(suffix) {
+                stripped = Some(&t[..head.len()]);
+                break;
             }
         }
+        if stripped.is_none() {
+            for (open, close) in [(" (", ")"), (" [", "]")] {
+                if lower.ends_with(close) {
+                    if let Some(start) = lower.rfind(open) {
+                        let inner = lower[start + open.len()..lower.len() - close.len()].trim();
+                        if !inner.is_empty()
+                            && inner.split_whitespace().all(|w| {
+                                matches!(
+                                    w,
+                                    "original"
+                                        | "motion"
+                                        | "picture"
+                                        | "soundtrack"
+                                        | "soundtracks"
+                                        | "deluxe"
+                                        | "edition"
+                                        | "remaster"
+                                        | "remastered"
+                                        | "anniversary"
+                                        | "expanded"
+                                        | "special"
+                                        | "bonus"
+                                        | "version"
+                                )
+                            })
+                        {
+                            stripped = Some(t[..start].trim_end());
+                        }
+                    }
+                }
+            }
+        }
+        match stripped {
+            Some(head) if !head.trim().is_empty() => t = head.trim_end().to_string(),
+            _ => return t,
+        }
     }
-    t.to_string()
 }
 
 /// Words that describe the packaging, not the work. Dropped from the
@@ -1513,6 +1550,21 @@ mod artwork_tests {
             "Kiliye Kiliye (Afrobeat Mix)"
         );
         assert_eq!(strip_edition_suffix("Souvlaki"), "Souvlaki");
+        assert_eq!(
+            strip_edition_suffix("Ra-One (Original Motion Picture Soundtrack)"),
+            "Ra-One"
+        );
+        assert_eq!(
+            strip_edition_suffix("After Hours [Deluxe Edition] - Single"),
+            "After Hours"
+        );
+        assert_eq!(strip_edition_suffix("DAMN. [Remastered]"), "DAMN.");
+        // Language and mix tags denote different releases: keep them.
+        assert_eq!(strip_edition_suffix("Ra-One (Telugu)"), "Ra-One (Telugu)");
+        assert_eq!(
+            strip_edition_suffix("Kiliye Kiliye (Afrobeat Mix)"),
+            "Kiliye Kiliye (Afrobeat Mix)"
+        );
     }
 
     #[test]
