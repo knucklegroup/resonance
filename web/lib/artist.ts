@@ -756,6 +756,11 @@ export async function loadArtistProfile(
   ]);
   const emptyFacts: ArtistFacts = { facts: [], genres: [] };
   const facts = mergeFacts(mbFacts ?? emptyFacts, wdFacts ?? emptyFacts);
+  // Cross-fill the portrait: when the artist image is missing (transient
+  // provider miss), fall back to the artist's own top track or album cover
+  // so the header never renders blank. Same rule as the Wrapped film.
+  const portrait = imageUrl ?? top[0]?.art ?? albums[0]?.art ?? null;
+  if (portrait !== imageUrl) patch({ imageUrl: portrait });
   patch({ topTracks: top, releases: albums, related, facts });
   emit("catalog");
 
