@@ -2075,6 +2075,15 @@ pub async fn wrapped(
     let streak = resonance_db::stats::streak_days(db, &user.id)
         .await
         .unwrap_or(0);
+    // Monthly buckets over the *requested period* (the activity grid above
+    // only covers the trailing 26 weeks, so year views would show zeros).
+    let mut monthly = vec![0i64; 12];
+    for r in &in_period {
+        if let Some(d) = chrono::DateTime::from_timestamp(r.listened_at, 0) {
+            use chrono::Datelike;
+            monthly[d.month0() as usize] += 1;
+        }
+    }
     Json(serde_json::json!({
         "user": user.username, "period": period, "period_days": days,
         "total_plays": total_plays, "minutes": minutes,
