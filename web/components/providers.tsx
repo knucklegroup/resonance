@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { IconDisc, IconHistory, IconLayoutDashboard, IconSearch, IconSettings, IconSparkles, IconUsers, IconDownload, IconShieldCheck, IconLogout, IconArrowRight } from "@tabler/icons-react";
+import { IconDisc, IconGift, IconHistory, IconLayoutDashboard, IconSearch, IconSettings, IconSparkles, IconUsers, IconDownload, IconShieldCheck, IconLogout, IconArrowRight } from "@tabler/icons-react";
 
 import { cn } from "@/lib/utils";
 import { AccentProvider } from "@/components/accent";
@@ -19,6 +19,7 @@ const LINKS = [
   { href: "/history", label: "History", icon: IconHistory },
   { href: "/friends", label: "Friends", icon: IconUsers },
   { href: "/recommendations", label: "For you", icon: IconSparkles },
+  { href: "/wrapped", label: "Wrapped", icon: IconGift },
   { href: "/search", label: "Search", icon: IconSearch },
   { href: "/import", label: "Import", icon: IconDownload },
   { href: "/settings", label: "Settings", icon: IconSettings },
