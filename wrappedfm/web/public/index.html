@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>wrappedfm — your year in sound</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600;700&family=Caveat:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main id="phone" aria-live="polite">
+  <!-- landing -->
+  <section id="landing" class="screen">
+    <p class="brand">wrappedfm</p>
+    <h1>YOUR YEAR<br>IN <span class="accent">SOUND</span></h1>
+    <p class="hand">the mixtape edition</p>
+    <form id="go">
+      <label for="user">last.fm username</label>
+      <input id="user" name="user" autocomplete="username" placeholder="knucklehead" required minlength="2" maxlength="40">
+      <input type="hidden" id="period" name="period" value="12month">
+      <button type="submit">Get my wrapped</button>
+      <p id="form-error" class="error" hidden></p>
+    </form>
+  </section>
+
+  <!-- loading -->
+  <section id="loading" class="screen" hidden>
+    <p class="brand">wrappedfm</p>
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="stage" class="mono">Warming up the tape…</p>
+    <div id="loadbar" aria-hidden="true"><i id="loadfill"></i></div>
+    <p id="quip" class="mono dim" aria-hidden="true"></p>
+    <p class="dim">Real work, ~1–2 min on first run. Cached after that.</p>
+  </section>
+
+  <!-- story: the real Remotion film, fullscreen like a Short -->
+  <section id="story" class="screen story-full" hidden>
+    <div id="story-top">
+      <span class="brand">wrappedfm</span>
+      <button id="close" aria-label="Close story">✕</button>
+    </div>
+    <div id="player-wrap"><div id="player-root"></div></div>
+  </section>
+
+  <!-- end -->
+  <section id="end" class="screen" hidden>
+    <p class="brand">wrappedfm</p>
+    <h2>THAT'S YOUR YEAR</h2>
+    <p id="end-sub" class="mono"></p>
+    <button id="share">Share card</button>
+    <button id="replay">↻ Replay</button>
+    <button id="again" class="ghost">Try another username</button>
+    <div id="donate">
+      <p class="mono dim">LIKE THE WRAPPED? FUEL THE NEXT ONE ↓</p>
+      <p class="mono dim">Donate crypto to keep WrappedFM running — servers and API costs add up, every coin helps.</p>
+      <div class="don-row"><span class="mono">BNB · BEP-20</span><code>0xE0dcDc2f72970431Ab048f66B296ee89341F5F31</code><button data-copy="0xE0dcDc2f72970431Ab048f66B296ee89341F5F31">Copy</button></div>
+      <div class="don-row"><span class="mono">SOL · Solana</span><code>DRsMvhWLz46n7HLwXrE32sQGdymqCFxMZGi6vr68xY8g</code><button data-copy="DRsMvhWLz46n7HLwXrE32sQGdymqCFxMZGi6vr68xY8g">Copy</button></div>
+      <div class="don-row"><span class="mono">TRX · TRC-20</span><code>TQd7H6RzZGGg9f5Tshx6nULbZovpRHypCK</code><button data-copy="TQd7H6RzZGGg9f5Tshx6nULbZovpRHypCK">Copy</button></div>
+      <div class="don-row"><span class="mono">LTC · Litecoin</span><code>ltc1qrhyhmm0cv33zrjct4w4e8j9c6z6x50jtr7wdal</code><button data-copy="ltc1qrhyhmm0cv33zrjct4w4e8j9c6z6x50jtr7wdal">Copy</button></div>
+    </div>
+  </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

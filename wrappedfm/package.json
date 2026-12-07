@@ -1,0 +1,34 @@
+{
+  "name": "wrappedfm",
+  "version": "0.1.0",
+  "description": "Make Wrapped Videos using your scrobbling services — Remotion film fed by Last.fm scrobbles.",
+  "type": "module",
+  "scripts": {
+    "start": "remotion studio",
+    "build": "tsc --noEmit",
+    "fetch": "node scripts/fetch-lastfm.mjs",
+    "fetch:resonance": "node scripts/fetch-resonance.mjs",
+    "fetch:itunes": "node scripts/fetch-itunes.mjs",
+    "render": "remotion render WrappedFilm out/wrapped-itsmeadarsh.mp4 --props=./public/wrapped.json",
+    "render:demo": "remotion render WrappedFilm out/wrapped-demo.mp4",
+    "still": "remotion still WrappedFilm out/still.png --frame=320",
+    "web": "node web/server.mjs",
+    "web:build": "node web/build-player.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.403",
+    "@remotion/google-fonts": "4.0.403",
+    "@remotion/transitions": "^4.0.403",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.403"
+  },
+  "devDependencies": {
+    "@types/node": "22.7.4",
+    "@types/react": "18.3.3",
+    "typescript": "5.6.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,15 @@
+node_modules
+npm-debug.log*
+.git
+.gitignore
+.env
+.env.test
+out
+public/art
+public/audio
+web/renders
+tools/jiosaavn/.venv
+tools/jiosaavn/__pycache__
+__pycache__
+*.pyc
+/tmp

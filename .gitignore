@@ -116,5 +116,4 @@ dist
 # Rust
 /target/
 
-# Separate Remotion side project
-/wrappedfm/
+# (wrappedfm lives in this repo now — absorbed from its side-project days)

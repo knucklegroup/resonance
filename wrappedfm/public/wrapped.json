@@ -1,0 +1,379 @@
+{
+  "data": {
+    "user": "itsmeadarsh",
+    "period": "Last 12 months",
+    "totalScrobbles": 1699,
+    "totalMinutes": 5947,
+    "totalArtists": 505,
+    "totalTracks": 732,
+    "totalAlbums": 672,
+    "topArtists": [
+      {
+        "name": "Charlie Puth",
+        "playcount": 78,
+        "tags": [
+          "pop",
+          "rnb",
+          "soul"
+        ],
+        "art": "art/track-1.jpg",
+        "audio": "audio/track-1.m4a"
+      },
+      {
+        "name": "RADWIMPS",
+        "playcount": 50,
+        "tags": [
+          "j-rock",
+          "japanese",
+          "rock"
+        ]
+      },
+      {
+        "name": "milet & MAN WITH A MISSION",
+        "playcount": 47,
+        "tags": [],
+        "art": "art/track-0.jpg",
+        "audio": "audio/track-0.m4a"
+      },
+      {
+        "name": "米津玄師",
+        "playcount": 42,
+        "tags": [
+          "j-pop",
+          "japanese",
+          "j-rock"
+        ]
+      },
+      {
+        "name": "Justin Bieber",
+        "playcount": 40,
+        "tags": [
+          "pop",
+          "black-metal",
+          "rnb"
+        ],
+        "art": "art/track-11.jpg"
+      },
+      {
+        "name": "milet×MAN WITH A MISSION",
+        "playcount": 38,
+        "tags": [],
+        "art": "art/track-0.jpg",
+        "audio": "audio/track-0.m4a"
+      },
+      {
+        "name": "PinkPantheress",
+        "playcount": 33,
+        "tags": [
+          "pop",
+          "electronic",
+          "2-step"
+        ],
+        "art": "art/track-3.jpg",
+        "audio": "audio/track-3.m4a"
+      },
+      {
+        "name": "The Weeknd",
+        "playcount": 30,
+        "tags": [
+          "rnb",
+          "electronic",
+          "dubstep"
+        ],
+        "art": "art/track-7.jpg"
+      },
+      {
+        "name": "Starly",
+        "playcount": 28,
+        "tags": [],
+        "art": "art/track-4.jpg",
+        "audio": "audio/track-4.m4a"
+      },
+      {
+        "name": "sombr",
+        "playcount": 26,
+        "tags": [
+          "indie",
+          "alternative",
+          "rock"
+        ],
+        "art": "art/track-5.jpg",
+        "audio": "audio/track-5.m4a"
+      }
+    ],
+    "topTracks": [
+      {
+        "artist": "milet & MAN WITH A MISSION",
+        "title": "Koi Kogare",
+        "playcount": 47,
+        "album": "Koi Kogare",
+        "art": "art/track-0.jpg",
+        "audio": "audio/track-0.m4a"
+      },
+      {
+        "artist": "Charlie Puth",
+        "title": "Home (feat. Hikaru Utada)",
+        "playcount": 43,
+        "album": "Svensk Sommar 2026",
+        "art": "art/track-1.jpg",
+        "audio": "audio/track-1.m4a"
+      },
+      {
+        "artist": "milet×MAN WITH A MISSION",
+        "title": "コイコガレ",
+        "playcount": 38,
+        "album": "絆ノ奇跡 / コイコガレ",
+        "art": "art/track-2.jpg"
+      },
+      {
+        "artist": "PinkPantheress",
+        "title": "Stateside + Zara Larsson",
+        "playcount": 29,
+        "art": "art/track-3.jpg",
+        "audio": "audio/track-3.m4a"
+      },
+      {
+        "artist": "Starly",
+        "title": "kavkaz",
+        "playcount": 28,
+        "album": "Kavkaz",
+        "art": "art/track-4.jpg",
+        "audio": "audio/track-4.m4a"
+      },
+      {
+        "artist": "sombr",
+        "title": "back to friends",
+        "playcount": 26,
+        "album": "back to friends",
+        "art": "art/track-5.jpg",
+        "audio": "audio/track-5.m4a"
+      },
+      {
+        "artist": "Kenshi Yonezu",
+        "title": "JANE DOE",
+        "playcount": 24,
+        "art": "art/track-6.jpg"
+      },
+      {
+        "artist": "Tyler, The Creator",
+        "title": "Balloon (feat. Doechii)",
+        "playcount": 20,
+        "album": "CHROMAKOPIA (2024)",
+        "art": "art/track-7.jpg"
+      },
+      {
+        "artist": "Fifty Fifty",
+        "title": "Genie Magic",
+        "playcount": 17,
+        "album": "Imperfect-I'mperfect",
+        "art": "art/track-8.jpg"
+      },
+      {
+        "artist": "Billie Eilish",
+        "title": "BIRDS OF A FEATHER",
+        "playcount": 16,
+        "album": "HIT ME HARD AND SOFT",
+        "art": "art/track-9.jpg"
+      },
+      {
+        "artist": "floyymenor & Cris Mj",
+        "title": "Gata Only",
+        "playcount": 16,
+        "album": "Gata Only - Single",
+        "art": "art/track-10.jpg"
+      },
+      {
+        "artist": "Justin Bieber",
+        "title": "YUKON",
+        "playcount": 14,
+        "album": "SWAG",
+        "art": "art/track-11.jpg"
+      },
+      {
+        "artist": "milet, MAN",
+        "title": "Koi Kogare",
+        "playcount": 14,
+        "art": "art/track-12.jpg"
+      },
+      {
+        "artist": "Masayuki Suzuki, Aoi Koga",
+        "title": "Abunaikioku",
+        "playcount": 13,
+        "art": "art/track-13.jpg"
+      },
+      {
+        "artist": "Tame Impala",
+        "title": "Dracula",
+        "playcount": 13,
+        "album": "Dracula",
+        "art": "art/track-14.jpg"
+      }
+    ],
+    "topAlbums": [
+      {
+        "artist": "milet & MAN WITH A MISSION",
+        "title": "Koi Kogare",
+        "playcount": 47,
+        "art": "art/album-0.jpg"
+      },
+      {
+        "artist": "milet×MAN WITH A MISSION",
+        "title": "絆ノ奇跡 / コイコガレ",
+        "playcount": 38,
+        "art": "art/album-1.jpg"
+      },
+      {
+        "artist": "Charlie Puth",
+        "title": "Home (feat. Hikaru Utada)",
+        "playcount": 36,
+        "art": "art/album-2.jpg"
+      },
+      {
+        "artist": "PinkPantheress",
+        "title": "Fancy Some More?",
+        "playcount": 30,
+        "art": "art/album-3.jpg"
+      },
+      {
+        "artist": "Starly",
+        "title": "Kavkaz",
+        "playcount": 28,
+        "art": "art/album-4.jpg"
+      },
+      {
+        "artist": "sombr",
+        "title": "back to friends",
+        "playcount": 26,
+        "art": "art/album-5.jpg"
+      },
+      {
+        "artist": "Kenshi Yonezu",
+        "title": "JANE DOE",
+        "playcount": 23,
+        "art": "art/album-6.jpg"
+      },
+      {
+        "artist": "Tyler, The Creator",
+        "title": "Chromakopia",
+        "playcount": 20,
+        "art": "art/album-7.jpg"
+      },
+      {
+        "artist": "Fifty Fifty",
+        "title": "Imperfect-I'mperfect",
+        "playcount": 17,
+        "art": "art/album-8.jpg"
+      },
+      {
+        "artist": "floyymenor & Cris Mj",
+        "title": "Gata Only - Single",
+        "playcount": 16,
+        "art": "art/album-9.jpg"
+      }
+    ],
+    "hourly": [
+      8,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      11,
+      50,
+      58,
+      41,
+      27,
+      21,
+      29,
+      56,
+      52,
+      19,
+      52,
+      47,
+      44,
+      9,
+      18,
+      55
+    ],
+    "weekday": [
+      55,
+      88,
+      91,
+      85,
+      136,
+      88,
+      57
+    ],
+    "monthly": [
+      0,
+      0,
+      0,
+      488,
+      0,
+      0,
+      0,
+      470,
+      236,
+      354,
+      151,
+      0
+    ],
+    "topGenres": [
+      {
+        "name": "pop",
+        "count": 308
+      },
+      {
+        "name": "rnb",
+        "count": 234
+      },
+      {
+        "name": "japanese",
+        "count": 191
+      },
+      {
+        "name": "electronic",
+        "count": 167
+      },
+      {
+        "name": "j-rock",
+        "count": 145
+      },
+      {
+        "name": "j-pop",
+        "count": 111
+      },
+      {
+        "name": "alternative",
+        "count": 106
+      },
+      {
+        "name": "indie",
+        "count": 101
+      },
+      {
+        "name": "rock",
+        "count": 87
+      },
+      {
+        "name": "black-metal",
+        "count": 58
+      }
+    ],
+    "stats": {
+      "avgPerDay": 5,
+      "longestStreakDays": 63,
+      "peakHour": "10:00",
+      "totalHours": 99,
+      "nightOwlPct": 11,
+      "busiestDay": "Thursday",
+      "busiestMonth": "april",
+      "lovedTracks": 0,
+      "top5SharePct": 15,
+      "topGenreSharePct": 20
+    },
+    "generatedAt": "2026-11-17T18:02:45.143Z"
+  }
+}
