@@ -118,6 +118,9 @@ struct UserContext {
     collaborative_scores: HashMap<String, f64>,
     max_collaborative_score: f64,
     taste_profile: Option<Vec<f32>>,
+    /// Global completion per candidate (spec §4.4 fallback): mean played
+    /// ms over track duration, normalised against the genre average.
+    completion: HashMap<String, f64>,
 }
 
 fn normalize(value: &str) -> String {
@@ -442,7 +445,7 @@ async fn read_context(state: &AppState, user_id: &str) -> Result<UserContext, Ap
         .values()
         .copied()
         .fold(0.0f64, f64::max);
-    Ok(UserContext {
+    let mut context = UserContext {
         user_id: user_id.to_string(),
         scrobble_count: count,
         session_track_count,
@@ -464,7 +467,115 @@ async fn read_context(state: &AppState, user_id: &str) -> Result<UserContext, Ap
         .await
         .ok()
         .flatten(),
-    })
+        completion: HashMap::new(),
+    };
+    context.completion = global_completion(db, &context.picks).await;
+    Ok(context)
+}
+
+/// Spec §4.4 fallback: candidates are unplayed by construction, so the
+/// personal half cannot fire — score each candidate's global average
+/// completion (mean played ms over the catalog track duration) against
+/// the mean completion of its genre(s). One grouped query for all picks,
+/// no per-candidate round trips. Unknown durations stay unscored.
+async fn global_completion(db: &resonance_db::db::Db, picks: &[Pick]) -> HashMap<String, f64> {
+    use resonance_db::db::Placeholders;
+    let keys: Vec<&str> = picks.iter().map(|pick| pick.track.key.as_str()).collect();
+    let mut avg_ms: HashMap<String, f64> = HashMap::new();
+    for chunk in keys.chunks(250) {
+        if chunk.is_empty() {
+            continue;
+        }
+        let mut placeholders = Placeholders::default();
+        let mut sql = String::from("SELECT lower(trim(raw_artist)) || ");
+        placeholders.push_sql(&mut sql);
+        sql.push_str(
+            " || lower(trim(raw_track)) AS track_key, AVG(CAST(duration_ms AS FLOAT)) AS avg_ms \
+             FROM listens WHERE duration_ms IS NOT NULL AND duration_ms > 0 \
+             AND (lower(trim(raw_artist)) || ",
+        );
+        placeholders.push_sql(&mut sql);
+        sql.push_str(" || lower(trim(raw_track))) IN (");
+        for (index, _) in chunk.iter().enumerate() {
+            if index > 0 {
+                sql.push_str(", ");
+            }
+            placeholders.push_sql(&mut sql);
+        }
+        sql.push_str(") GROUP BY track_key");
+        let mut query = sqlx::query_as::<_, (String, Option<f64>)>(sqlx::AssertSqlSafe(sql));
+        query = query.bind("\u{1f}").bind("\u{1f}");
+        for key in chunk {
+            query = query.bind(*key);
+        }
+        for (track_key, avg) in query.fetch_all(db.pool()).await.unwrap_or_default() {
+            if let Some(avg) = avg {
+                if avg > 0.0 {
+                    avg_ms.insert(track_key, avg);
+                }
+            }
+        }
+    }
+    // Per-candidate ratio plus per-genre means, all from the maps above.
+    let mut ratios: HashMap<&str, f64> = HashMap::new();
+    let mut genre_ratios: HashMap<String, Vec<f64>> = HashMap::new();
+    for pick in picks {
+        let (Some(avg), Some(duration)) = (avg_ms.get(&pick.track.key), pick.track.duration_ms)
+        else {
+            continue;
+        };
+        if duration <= 0 {
+            continue;
+        }
+        let ratio = (avg / duration as f64).clamp(0.0, 2.0);
+        ratios.insert(pick.track.key.as_str(), ratio);
+        if pick.track.genres.is_empty() {
+            genre_ratios.entry(String::new()).or_default().push(ratio);
+        } else {
+            for genre in &pick.track.genres {
+                genre_ratios
+                    .entry(genre.to_lowercase())
+                    .or_default()
+                    .push(ratio);
+            }
+        }
+    }
+    if ratios.is_empty() {
+        return HashMap::new();
+    }
+    let global_avg = ratios.values().sum::<f64>() / ratios.len() as f64;
+    let genre_avg: HashMap<String, f64> = genre_ratios
+        .into_iter()
+        .map(|(genre, values)| (genre, values.iter().sum::<f64>() / values.len() as f64))
+        .collect();
+    let mut completion = HashMap::new();
+    for pick in picks {
+        let Some(ratio) = ratios.get(pick.track.key.as_str()).copied() else {
+            continue;
+        };
+        let denominator = if pick.track.genres.is_empty() {
+            genre_avg.get("").copied().unwrap_or(global_avg)
+        } else {
+            pick.track
+                .genres
+                .iter()
+                .map(|genre| {
+                    genre_avg
+                        .get(&genre.to_lowercase())
+                        .copied()
+                        .unwrap_or(global_avg)
+                })
+                .sum::<f64>()
+                / pick.track.genres.len() as f64
+        };
+        if denominator > 0.0 {
+            completion.insert(
+                pick.track.key.clone(),
+                (ratio / denominator).clamp(0.0, 1.0),
+            );
+        }
+    }
+    completion
 }
 
 async fn add_deezer_candidates(state: &AppState, context: &mut UserContext) {
@@ -950,7 +1061,11 @@ fn score_context(
             ),
             listening_history: history_score,
             personal_taste_profile: taste_score,
-            playback_duration: 0.0,
+            playback_duration: context
+                .completion
+                .get(&pick.track.key)
+                .copied()
+                .unwrap_or(0.0),
             sequence_continuity: sequence_score,
             typesafe_judgment: (typesafe_taste * 0.5
                 + typesafe_similarity * 0.3
@@ -1123,11 +1238,17 @@ where
             }
         }
     }
-    let (semantic_scores, semantic_provider) = if std::env::var_os("TYPESAFE_API_KEY").is_some() {
-        (judge_candidates(&context, 500).await?, "typesafe-jev")
-    } else {
-        (HashMap::new(), "local")
-    };
+    // Spec §6 scores Jev judgments at 0.0 in every phase, so skip the
+    // bounded calls entirely rather than burning them for zero weight.
+    // (Re-enable via a per-user weight_config override when that lands.)
+    let live_weights =
+        audra::weights_for_session(context.scrobble_count, context.session_track_count);
+    let (semantic_scores, semantic_provider) =
+        if std::env::var_os("TYPESAFE_API_KEY").is_some() && live_weights.typesafe_judgment > 0.0 {
+            (judge_candidates(&context, 500).await?, "typesafe-jev")
+        } else {
+            (HashMap::new(), "local")
+        };
     let has_jina = std::env::var_os("JINA_API_KEY").is_some();
     let provider = match (has_jina, semantic_provider == "typesafe-jev") {
         (true, true) => "jina+typesafe-jev",

@@ -64,13 +64,14 @@ impl WeightProfile {
     }
 }
 
-/// Cold profile (0–50 scrobbles, §6).
+/// Cold profile (0–50 scrobbles, spec §6). Exploration sits at 12% here:
+/// with almost no history, broad discovery is appropriate, not cosmetic.
 pub const COLD_PROFILE: WeightProfile = WeightProfile {
     onboarding_seed: 0.25,
     metadata_match: 0.22,
     embedding_similarity: 0.20,
     genre_popularity: 0.14,
-    exploration_factor: 0.07,
+    exploration_factor: 0.12,
     time_proximity: 0.07,
     listening_history: 0.0,
     personal_taste_profile: 0.0,
@@ -78,10 +79,10 @@ pub const COLD_PROFILE: WeightProfile = WeightProfile {
     sequence_continuity: 0.0,
     collaborative_filter: 0.0,
     recency_freshness: 0.0,
-    typesafe_judgment: 0.05,
+    typesafe_judgment: 0.0,
 };
 
-/// Developing profile (51–500 scrobbles, §6).
+/// Developing profile (51–500 scrobbles, spec §6).
 pub const DEVELOPING_PROFILE: WeightProfile = WeightProfile {
     onboarding_seed: 0.0,
     metadata_match: 0.13,
@@ -89,30 +90,31 @@ pub const DEVELOPING_PROFILE: WeightProfile = WeightProfile {
     genre_popularity: 0.0,
     exploration_factor: 0.07,
     time_proximity: 0.16,
-    listening_history: 0.18,
-    personal_taste_profile: 0.15,
+    listening_history: 0.20,
+    personal_taste_profile: 0.18,
     playback_duration: 0.08,
     sequence_continuity: 0.04,
     collaborative_filter: 0.03,
     recency_freshness: 0.01,
-    typesafe_judgment: 0.05,
+    typesafe_judgment: 0.0,
 };
 
-/// Mature profile (500+ scrobbles, §6).
+/// Mature profile (500+ scrobbles, spec §6). The taste profile holds the
+/// top position: at this scale it is the richest signal available.
 pub const MATURE_PROFILE: WeightProfile = WeightProfile {
     onboarding_seed: 0.0,
     metadata_match: 0.09,
     embedding_similarity: 0.09,
     genre_popularity: 0.0,
     exploration_factor: 0.07,
-    time_proximity: 0.14,
-    listening_history: 0.15,
-    personal_taste_profile: 0.18,
+    time_proximity: 0.15,
+    listening_history: 0.17,
+    personal_taste_profile: 0.20,
     playback_duration: 0.10,
     sequence_continuity: 0.07,
     collaborative_filter: 0.04,
     recency_freshness: 0.02,
-    typesafe_judgment: 0.05,
+    typesafe_judgment: 0.0,
 };
 
 /// Select the weight profile for a scrobble count.
@@ -469,8 +471,8 @@ mod tests {
     #[test]
     fn blend_interpolates_linearly() {
         let blended = blend_profiles(10, COLD_PROFILE, DEVELOPING_PROFILE);
-        // t = 10/20 = 0.5 → midpoint of listening_history (0.0 → 0.18).
-        assert!((blended.listening_history - 0.09).abs() < 1e-9);
+        // t = 10/20 = 0.5 → midpoint of listening_history (0.0 → 0.20).
+        assert!((blended.listening_history - 0.10).abs() < 1e-9);
         assert!((blended.sum() - 1.0).abs() < 1e-9);
     }
 
@@ -504,7 +506,7 @@ mod tests {
         assert_eq!(weights_for_count(70), DEVELOPING_PROFILE);
         assert_eq!(weights_for_count(500), DEVELOPING_PROFILE);
         assert_eq!(weights_for_count(520), MATURE_PROFILE);
-        assert!((weights_for_count(60).listening_history - 0.09).abs() < 1e-9);
+        assert!((weights_for_count(60).listening_history - 0.10).abs() < 1e-9);
     }
 
     #[test]
