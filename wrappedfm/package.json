@@ -1,6 +1,6 @@
 {
   "name": "wrappedfm",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Make Wrapped Videos using your scrobbling services — Remotion film fed by Last.fm scrobbles.",
   "type": "module",
   "scripts": {
