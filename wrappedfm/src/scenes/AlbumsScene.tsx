@@ -40,7 +40,7 @@ export const AlbumsScene: React.FC<{data: WrappedData}> = ({data}) => {
                       transform: `rotate(${(1 - p) * -6}deg) scale(${0.92 + p * 0.08})`,
                     }}
                   >
-                    <Cover art={hero.art} letter={hero.title} size={450} radius={18} theme={theme} />
+                    <Cover art={hero.art} letter={hero.title} size={450} radius={18} fit="contain" theme={theme} />
                   </div>
                 );
               })()}
@@ -65,10 +65,8 @@ export const AlbumsScene: React.FC<{data: WrappedData}> = ({data}) => {
                   marginTop: 8,
                   fontFamily: FONTS.mono,
                   fontSize: 26,
+                  lineHeight: 1.2,
                   color: alpha(theme.fg, 0.62),
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
                 }}
               >
                 {hero.artist} · {hero.playcount.toLocaleString('en-US')} plays
@@ -94,13 +92,16 @@ export const AlbumsScene: React.FC<{data: WrappedData}> = ({data}) => {
                   <div
                     style={{
                       marginTop: 10,
+                      minHeight: 58,
                       fontFamily: FONTS.mono,
                       fontWeight: 700,
                       fontSize: 24,
+                      lineHeight: 1.2,
                       color: theme.fg,
-                      whiteSpace: 'nowrap',
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
                       overflow: 'hidden',
-                      textOverflow: 'ellipsis',
                     }}
                   >
                     {a.title}

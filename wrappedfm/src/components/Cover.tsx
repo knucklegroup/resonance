@@ -4,6 +4,8 @@ import {resolveAsset} from '../data/asset';
 import {alpha, FONTS, type ChapterTheme} from '../theme';
 
 // Album artwork with a typographic fallback tile when art is missing.
+// fit="contain" shows the whole image uncropped (wide fallbacks like video
+// thumbnails keep their edge text); the tile bands blend into dark bg.
 export const Cover: React.FC<{
   art?: string;
   letter: string;
@@ -11,10 +13,12 @@ export const Cover: React.FC<{
   radius?: number;
   rotate?: number;
   shadow?: 'print' | 'none';
+  fit?: 'cover' | 'contain';
   theme: ChapterTheme;
   opacity?: number;
-}> = ({art, letter, size, radius = 14, rotate = 0, shadow = 'print', theme, opacity = 1}) => {
+}> = ({art, letter, size, radius = 14, rotate = 0, shadow = 'print', fit = 'cover', theme, opacity = 1}) => {
   const isStr = typeof size === 'string';
+  const missing = !art;
   return (
     <div
       style={{
@@ -29,7 +33,7 @@ export const Cover: React.FC<{
           shadow === 'print'
             ? `10px 10px 0 ${'rgba(0,0,0,0.28)'}`
             : undefined,
-        background: theme.accent2,
+        background: missing ? theme.bg : fit === 'contain' ? '#181310' : theme.accent2,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -38,7 +42,7 @@ export const Cover: React.FC<{
       {art ? (
         <Img
           src={resolveAsset(art)}
-          style={{width: '100%', height: '100%', objectFit: 'cover', display: 'block'}}
+          style={{width: '100%', height: '100%', objectFit: fit, display: 'block'}}
         />
       ) : (
         <span
@@ -46,7 +50,7 @@ export const Cover: React.FC<{
             fontFamily: FONTS.display,
             fontWeight: 800,
             fontSize: typeof size === 'number' ? size * 0.42 : 90,
-            color: theme.fg,
+            color: theme.accent,
           }}
         >
           {letter.charAt(0).toUpperCase()}

@@ -131,7 +131,7 @@ export const OutroScene: React.FC<{data: WrappedData}> = ({data}) => {
         />
         <div style={{marginTop: 20}}>
           <Mono theme={theme} size={23} delay={40}>
-            made with last.fm scrobbles · wrappedfm
+            made with resonance scrobbles · wrappedfm
           </Mono>
         </div>
       </AbsoluteFill>

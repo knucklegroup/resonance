@@ -39,7 +39,7 @@ export const TracksScene: React.FC<{data: WrappedData}> = ({data}) => {
                 fontWeight: 700,
                 fontSize: 26,
                 letterSpacing: '0.12em',
-                color: theme.fg,
+                color: theme.bg,
                 background: theme.accent,
                 padding: '8px 18px',
                 borderRadius: 10,
