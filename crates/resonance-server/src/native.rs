@@ -165,7 +165,7 @@ fn normalize_display_name(raw: Option<&str>, fallback: &str) -> Result<String, S
 }
 
 /// Avatars are stored as data URLs: the self-host profile has no object
-/// storage, and the client already downscales uploads to a 256px JPEG.
+/// storage, and the web client downscales uploads to at most 1024px JPEGs.
 fn validate_avatar(raw: Option<&str>) -> Result<Option<String>, String> {
     const MAX_AVATAR_DATA_URL_BYTES: usize = 512 * 1024;
     let Some(raw) = raw else { return Ok(None) };
@@ -498,13 +498,12 @@ pub struct PageQuery {
     get,
     path = "/api/v1/users/{name}/listens",
     tag = "listens",
-    security(("bearerAuth" = []), ("apiKeyAuth" = [])),
+    summary = "Recent listens visible under the user's history privacy settings.",
     params(("name" = String, Path, description = "Username"), PageQuery),
     responses(
-        (status = 200, description = "Recent listens, newest first", body = serde_json::Value),
+        (status = 200, description = "Visible recent listens, newest first", body = serde_json::Value),
         (status = 401, description = "Missing or invalid credential", body = ProblemDetails),
-        (status = 403, description = "Not your account", body = ProblemDetails),
-        (status = 404, description = "User not found", body = ProblemDetails)
+        (status = 404, description = "User not found or listening history is not visible", body = ProblemDetails)
     )
 )]
 pub async fn list_listens(
@@ -2095,6 +2094,7 @@ pub async fn wrapped(
         "top_tracks": top_tracks.iter().map(|((a, t), p)| serde_json::json!({"artist": a, "track": t, "plays": p})).collect::<Vec<_>>(),
         "top_albums": top_albums.iter().map(|((a, al), p)| serde_json::json!({"artist": a, "album": al, "plays": p})).collect::<Vec<_>>(),
         "listening_clock": clock,
+        "monthly": monthly,
         "activity": {"start": activity_start.format("%Y-%m-%d").to_string(), "weeks": activity_weeks},
     }))
     .into_response()

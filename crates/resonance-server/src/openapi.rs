@@ -178,6 +178,9 @@ mod tests {
         ] {
             assert!(paths.contains_key(path), "missing {path}");
         }
+        let listens = &paths["/api/v1/users/{name}/listens"];
+        assert!(listens["get"].get("security").is_none());
+        assert!(listens["post"]["security"].is_array());
         let schemes = &json["components"]["securitySchemes"];
         assert_eq!(schemes["bearerAuth"]["scheme"], "bearer");
         assert_eq!(schemes["apiKeyAuth"]["name"], "X-API-Key");
