@@ -77,11 +77,34 @@ function headliner(artist: string): string {
   return artist.split(/&|feat\.?|ft\.|,|×|✕|、|，/i)[0]?.trim() || artist.trim();
 }
 
+function creditMembers(credit: string): string[] {
+  const folded = norm(credit)
+    .replace(/[×✕✖＆、]/g, "&")
+    .replace(/ x /g, " & ");
+  const base = folded
+    .split(/[,/&;]/)
+    .map((m) => m.trim())
+    .filter((m) => m.length >= 3);
+  // Hyphenated stage names are one member spelled two ways
+  // ("Vishal-Shekhar" vs catalog "Vishal & Shekhar").
+  const parts = base.flatMap((m) =>
+    m.split(/[-–—]/).map((p) => p.trim()).filter((p) => p.length >= 3 && p.length < m.length),
+  );
+  return [...new Set([...base, ...parts])];
+}
+
+function sharesMember(a: string, b: string): boolean {
+  const ma = creditMembers(a);
+  if (ma.length === 0) return false;
+  const mb = new Set(creditMembers(b));
+  return ma.some((m) => mb.has(m));
+}
+
 export function sameArtist(a: string, b: string): boolean {
   const x = norm(a);
   const y = norm(b);
   if (!x || !y) return false;
-  return x === y || x.includes(y) || y.includes(x);
+  return x === y || x.includes(y) || y.includes(x) || sharesMember(a, b);
 }
 
 /** Junk-tag blocklist ported from the Android GenreFilter. */

@@ -1071,11 +1071,29 @@ fn credit_members(credit: &str) -> Vec<String> {
     let folded = norm(credit)
         .replace(&['×', '✕', '✖', '＆', '、'][..], "&")
         .replace(" x ", " & ");
-    folded
+    let mut members: Vec<String> = folded
         .split([',', '&', '/', ';'])
         .map(|m| m.trim().to_string())
         .filter(|m| m.len() >= 3)
-        .collect()
+        .collect();
+    // Hyphenated stage names are one member spelled two ways ("Vishal-Shekhar"
+    // vs catalog "Vishal & Shekhar"): also match on the hyphen-split parts so
+    // an exact title match can still identify the album. Parts keep the
+    // length floor so initials never match vacuously.
+    let mut split_parts: Vec<String> = members
+        .iter()
+        .flat_map(|m| {
+            m.split(['-', '–', '—'])
+                .map(str::trim)
+                .filter(|part| part.len() >= 3 && part.len() < m.len())
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    members.append(&mut split_parts);
+    members.sort();
+    members.dedup();
+    members
 }
 
 /// True when both credits name at least one member identically
@@ -1477,6 +1495,14 @@ mod artwork_tests {
         assert!(!shares_member("Top Dawg Entertainment", "FLIXTERR"));
         // Short tokens ("II", "DJ") must not bridge two credits.
         assert!(!shares_member("Artist II", "Other II"));
+        // Hyphenated stage names match their spaced catalog spelling.
+        assert!(shares_member(
+            "Vishal-Shekhar, Akon, Hamsika Iyer",
+            "Vishal & Shekhar"
+        ));
+        assert!(shares_member("Vishal & Shekhar", "Vishal-Shekhar"));
+        assert!(!shares_member("Jay-Z", "Zayn"));
+        assert!(!shares_member("X-Ray", "Ray Charles"));
     }
 
     #[test]
