@@ -14,6 +14,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useApi } from "@/lib/use-api";
 import { loadFilmAssets, artworkKey, type AssetItem, type FilmAssets } from "@/lib/film-assets";
+import {
+  SCENE_CARDS,
+  renderSceneCard,
+  shareAllSceneCards,
+  shareCardBlob,
+  type CardFilm,
+} from "@/lib/wrapped-cards";
 
 export interface Wrapped {
   total_plays: number;
@@ -73,7 +80,7 @@ export default function WrappedPage() {
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const [endSub, setEndSub] = useState("");
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState<string | null>(null);
   const [copiedAddr, setCopiedAddr] = useState<string | null>(null);
   const dispatchedRef = useRef("");
   const filmRef = useRef<Record<string, unknown> | null>(null);
@@ -147,6 +154,28 @@ export default function WrappedPage() {
       ];
       const ap = peakHour < 12 ? "AM" : "PM";
       const n = peakHour % 12 === 0 ? 12 : peakHour % 12;
+      // No blank tiles: cross-fill missing art from the same artist's other
+      // assets. An artist without a profile photo gets their top track cover;
+      // a track/album without a cover gets the artist photo. A tile only
+      // falls back to initials when the artist has no pixels at all.
+      const sameName = (x: string, y: string) => x.toLowerCase().trim() === y.toLowerCase().trim();
+      const artistImageOf = (name: string): string | undefined =>
+        assets.art[artworkKey(name)]?.artistImage;
+      const coverByArtist = (name: string): string | undefined => {
+        for (const t of deepTracks) {
+          if (sameName(t.artist, name)) {
+            const c = assets.art[artworkKey(t.artist, t.title)]?.cover;
+            if (c) return c;
+          }
+        }
+        for (const a of data.top_albums) {
+          if (sameName(a.artist, name)) {
+            const c = assets.art[artworkKey(a.artist, undefined, a.album)]?.cover;
+            if (c) return c;
+          }
+        }
+        return undefined;
+      };
       return {
         user: username,
         period: "Last 12 months",
@@ -158,20 +187,20 @@ export default function WrappedPage() {
         topArtists: data.top_artists.map((a) => ({
           name: a.artist,
           playcount: a.plays,
-          art: assets.art[artworkKey(a.artist)]?.artistImage,
+          art: artistImageOf(a.artist) ?? coverByArtist(a.artist),
         })),
         topTracks: deepTracks.map((t) => ({
           artist: t.artist,
           title: t.title,
           playcount: t.plays,
-          art: assets.art[artworkKey(t.artist, t.title)]?.cover,
+          art: assets.art[artworkKey(t.artist, t.title)]?.cover ?? artistImageOf(t.artist),
           audio: assets.audio[artworkKey(t.artist, t.title)],
         })),
         topAlbums: data.top_albums.map((a) => ({
           artist: a.artist,
           title: a.album,
           playcount: a.plays,
-          art: assets.art[artworkKey(a.artist, undefined, a.album)]?.cover,
+          art: assets.art[artworkKey(a.artist, undefined, a.album)]?.cover ?? artistImageOf(a.artist),
         })),
         hourly,
         weekday,
@@ -272,22 +301,22 @@ export default function WrappedPage() {
           string,
           unknown
         >;
-        // Decode covers up front so artwork never pops in late.
+        // Decode every film asset up front so artwork never pops in late:
+        // artist portraits first (the opening spotlight), then covers.
+        // Cross-filled fallbacks are already resolved into film art above,
+        // so decoding the film lists covers all three asset kinds.
         try {
           const seen = new Set<string>();
           const urls: string[] = [];
-          for (const t of (film.topTracks as { art?: string }[]) ?? []) {
-            if (typeof t.art === "string" && t.art && !seen.has(t.art)) {
-              seen.add(t.art);
-              urls.push(t.art);
+          const collect = (art: unknown) => {
+            if (typeof art === "string" && art && !seen.has(art)) {
+              seen.add(art);
+              urls.push(art);
             }
-          }
-          for (const a of (film.topAlbums as { art?: string }[]) ?? []) {
-            if (typeof a.art === "string" && a.art && !seen.has(a.art)) {
-              seen.add(a.art);
-              urls.push(a.art);
-            }
-          }
+          };
+          for (const a of (film.topArtists as { art?: string }[]) ?? []) collect(a.art);
+          for (const t of (film.topTracks as { art?: string }[]) ?? []) collect(t.art);
+          for (const a of (film.topAlbums as { art?: string }[]) ?? []) collect(a.art);
           await Promise.all(
             urls.map(
               (u) =>
@@ -365,152 +394,44 @@ export default function WrappedPage() {
     window.dispatchEvent(new CustomEvent("wrappedfm:replay"));
   }
 
-  function loadImage(url: string): Promise<HTMLImageElement | null> {
-    return new Promise((resolve) => {
-      if (!url) {
-        resolve(null);
-        return;
-      }
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      const to = window.setTimeout(() => resolve(null), 10000);
-      img.onload = () => {
-        window.clearTimeout(to);
-        resolve(img);
-      };
-      img.onerror = () => {
-        window.clearTimeout(to);
-        resolve(null);
-      };
-      img.src = url;
-    });
-  }
-
   async function shareCard() {
-    const film = filmRef.current as {
-      user?: string;
-      totalMinutes?: number;
-      totalScrobbles?: number;
-      topArtists?: { name?: string; playcount?: number }[];
-      topTracks?: { title?: string; artist?: string; playcount?: number; art?: string }[];
-      topGenres?: { name?: string; count?: number }[];
-      stats?: { topGenreSharePct?: number };
-    } | null;
+    const film = filmRef.current as unknown as CardFilm | null;
     if (!film || sharing) return;
-    setSharing(true);
+    setSharing("year");
     try {
-      const W = 1080;
-      const H = 1920;
-      const cv = document.createElement("canvas");
-      cv.width = W;
-      cv.height = H;
-      const cx = cv.getContext("2d");
-      if (!cx) return;
-      const pal = ["#FF4D00"];
-      const accent = pal[0];
-      cx.fillStyle = "#14100b";
-      cx.fillRect(0, 0, W, H);
-      const arts = (film.topTracks || []).slice(0, 3).map((t) => t.art);
-      const imgs = await Promise.all((arts.filter(Boolean) as string[]).map(loadImage));
-      const hero = imgs.find(Boolean);
-      if (hero) {
-        cx.save();
-        try {
-          cx.filter = "blur(70px) brightness(0.55)";
-        } catch {
-          /* older canvas */
-        }
-        cx.drawImage(hero, -100, -100, W + 200, W + 200);
-        cx.restore();
-      }
-      const PAPER = "#F5EEE1";
-      const MARGIN = 80;
-      const MAXW = W - MARGIN * 2;
-      const fitText = (
-        text: string,
-        base: number,
-        min: number,
-        weight: number,
-        family: string,
-        maxW = MAXW,
-      ) => {
-        let size = base;
-        const set = (s: number) => {
-          cx.font = `${weight} ${s}px ${family}`;
-        };
-        set(size);
-        while (size > min && cx.measureText(text).width > maxW) {
-          size -= 2;
-          set(size);
-        }
-        if (cx.measureText(text).width <= maxW) return text;
-        let s = text;
-        while (s.length > 1 && cx.measureText(`${s}…`).width > maxW) s = s.slice(0, -1);
-        return `${s}…`;
-      };
-      cx.fillStyle = PAPER;
-      cx.textBaseline = "alphabetic";
-      cx.font = '700 40px "IBM Plex Mono", monospace';
-      cx.fillText("wrappedfm", 80, 130);
-      cx.font = '800 150px "Bricolage Grotesque", sans-serif';
-      cx.fillText("MY", 76, 330);
-      cx.fillText("WRAPPED", 76, 480);
-      cx.fillStyle = accent;
-      cx.fillRect(80, 530, 320, 14);
-      cx.fillStyle = PAPER;
-      cx.fillText(fitText(`@${film.user} · Last 12 months`, 34, 22, 600, '"IBM Plex Mono", monospace'), 80, 600);
-      const label = (k: string, yPos: number) => {
-        cx.fillStyle = accent;
-        cx.font = '700 30px "IBM Plex Mono", monospace';
-        cx.fillText(k, 80, yPos);
-      };
-      const value = (v: string, yPos: number, size = 52) => {
-        cx.fillStyle = PAPER;
-        cx.fillText(fitText(v, size, 30, 800, '"Bricolage Grotesque", sans-serif'), 78, yPos);
-      };
-      label("#1 ARTIST", 740);
-      value(
-        `${film.topArtists?.[0]?.name || "—"} · ${fmt(film.topArtists?.[0]?.playcount ?? 0)} plays`,
-        818,
-      );
-      label("TOP TRACKS", 900);
-      (film.topTracks || []).slice(0, 3).forEach((t, i) => {
-        cx.fillStyle = PAPER;
-        const line = `${i + 1}. ${t.title || "—"} — ${t.artist || ""} · ${fmt(t.playcount ?? 0)} plays`;
-        cx.font = '600 38px "IBM Plex Mono", monospace';
-        cx.fillText(fitText(line, 38, 24, 600, '"IBM Plex Mono", monospace'), 80, 950 + i * 54);
-      });
-      label("TOP GENRE", 1120);
-      // Resonance stores no genre catalog, so the share card honestly
-      // reports none instead of the film's demo fallback.
-      value("—", 1198);
-      label("TIME IN", 1280);
-      value(`${fmt(film.totalMinutes ?? 0)} minutes · ${fmt(film.totalScrobbles ?? 0)} scrobbles`, 1358);
-      const tiles = imgs.filter(Boolean).slice(0, 3) as HTMLImageElement[];
-      tiles.forEach((img, i) => {
-        cx.drawImage(img, 80 + i * 320, 1400, 280, 280);
-      });
-      cx.fillStyle = PAPER;
-      cx.font = '600 30px "IBM Plex Mono", monospace';
-      cx.fillText("made with wrappedfm", 80, 1820);
-      const blob: Blob | null = await new Promise((resolve) => cv.toBlob(resolve, "image/png"));
-      if (!blob) return;
-      const file = new File([blob], `wrappedfm-${film.user}.png`, { type: "image/png" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: "My WrappedFM" });
-      } else {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = file.name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      }
+      const blob = await renderSceneCard("intro", film);
+      await shareCardBlob(blob, `wrapped-${film.user ?? "you"}-year.png`, "My Wrapped card");
     } catch {
       /* user cancelled the sheet, or canvas blocked — stay on the page */
     } finally {
-      setSharing(false);
+      setSharing(null);
+    }
+  }
+
+  async function shareScene(id: string) {
+    const film = filmRef.current as unknown as CardFilm | null;
+    if (!film || sharing) return;
+    setSharing(id);
+    try {
+      const blob = await renderSceneCard(id, film);
+      await shareCardBlob(blob, `wrapped-${film.user ?? "you"}-${id}.png`, "My Wrapped scene");
+    } catch {
+      /* user cancelled the sheet, or canvas blocked — stay on the page */
+    } finally {
+      setSharing(null);
+    }
+  }
+
+  async function shareAllScenes() {
+    const film = filmRef.current as unknown as CardFilm | null;
+    if (!film || sharing) return;
+    setSharing("all");
+    try {
+      await shareAllSceneCards(film);
+    } catch {
+      /* user cancelled the sheet, or canvas blocked — stay on the page */
+    } finally {
+      setSharing(null);
     }
   }
 
@@ -557,6 +478,9 @@ export default function WrappedPage() {
         #wfm-phone .don-row span { flex-shrink: 0; font-size: 12px; min-width: 108px; }
         #wfm-phone .don-row code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; opacity: .75; }
         #wfm-phone .don-row button { padding: 6px 10px; font-size: 13px; flex-shrink: 0; }
+        #wfm-phone .scene-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        #wfm-phone .scene-grid button { font-size: 15px; padding: 11px 6px; box-shadow: 3px 3px 0 #181310; }
+        #wfm-phone .scene-grid button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #181310; }
         #wrapped-stage { position: relative; background: #000; overflow: hidden; flex: 1; min-height: 52dvh; }
         #wrapped-stage #player-root { width: 100%; aspect-ratio: 9 / 16; min-height: 52dvh; }
         #pp-btn { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; width: 84px; height: 84px; border-radius: 50%; border: 2px solid rgba(255,255,255,.9); background: rgba(0,0,0,.55); color: #fff; font-size: 28px; cursor: pointer; animation: pp-in .25s ease; box-shadow: none; }
@@ -607,9 +531,28 @@ export default function WrappedPage() {
           <p className="brand">wrappedfm</p>
           <h2>THAT&apos;S YOUR YEAR</h2>
           <p className="mono">{endSub}</p>
-          <button type="button" onClick={() => void shareCard()} disabled={sharing}>
-            {sharing ? "Making card…" : "Share card"}
+          <button type="button" onClick={() => void shareCard()} disabled={sharing !== null}>
+            {sharing === "year" ? "Making card…" : "Share year card"}
           </button>
+          <button type="button" onClick={() => void shareAllScenes()} disabled={sharing !== null}>
+            {sharing === "all" ? "Making cards…" : "Share all 11 scenes"}
+          </button>
+          <div>
+            <p className="mono dim">ONE CARD PER SCENE ↓</p>
+            <div className="scene-grid">
+              {SCENE_CARDS.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className="scene-btn"
+                  onClick={() => void shareScene(s.id)}
+                  disabled={sharing !== null}
+                >
+                  {sharing === s.id ? "…" : `${s.label}`}
+                </button>
+              ))}
+            </div>
+          </div>
           <button type="button" onClick={replay}>↻ Replay</button>
           <div>
             <p className="mono dim">LIKE THE WRAPPED? FUEL THE NEXT ONE ↓</p>
