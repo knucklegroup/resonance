@@ -12,6 +12,7 @@ import { useAlbumAccent } from "@/components/accent";
 import { ArtworkImage } from "@/components/artwork-image";
 import { useAuth } from "@/lib/auth";
 import { useApi } from "@/lib/use-api";
+import { useNowPlayingLive } from "@/lib/use-now-playing-live";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Obsessions } from "@/components/obsessions";
@@ -188,13 +189,9 @@ export default function DashboardPage() {
   );
 
   const reloadNowPlaying = nowPlaying.reload;
-  useEffect(() => {
-    if (!session) return;
-    const timer = window.setInterval(() => {
-      void reloadNowPlaying();
-    }, 15_000);
-    return () => window.clearInterval(timer);
-  }, [reloadNowPlaying, session]);
+  // Live updates over SSE instead of polling: the card refreshes the
+  // moment the server publishes a new track, not up to 15s later.
+  useNowPlayingLive(session?.username, session?.token, reloadNowPlaying);
 
   const np = nowPlaying.error ? null : nowPlaying.data?.now_playing ?? null;
   const lastPlayed = recent.data?.items[0] ?? null;

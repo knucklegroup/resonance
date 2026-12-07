@@ -4017,7 +4017,7 @@ pub async fn admin_rebuild(
     path = "/api/v1/stream",
     tag = "stream",
     security(("bearerAuth" = []), ("apiKeyAuth" = [])),
-    params(("topic" = Option<String>, Query, description = "Exact topic, e.g. feed:<user-id> or nowplaying:<user-id>")),
+    params(("topic" = Option<String>, Query, description = "Exact topic: feed:<user-id>, nowplaying:<user-id>, or nowplaying-name:<username>")),
     responses(
         (status = 200, description = "Authorized server-sent event stream", content_type = "text/event-stream", body = String),
         (status = 400, description = "A specific feed or now-playing topic is required", body = ProblemDetails),
@@ -4039,6 +4039,21 @@ pub async fn sse_stream(
     let Some(topic) = q.get("topic").filter(|topic| !topic.is_empty()).cloned() else {
         return ApiError::BadRequest("a specific feed or now-playing topic is required".into())
             .into_problem_response();
+    };
+    let Some((kind, target_id)) = topic.split_once(':') else {
+        return ApiError::BadRequest("invalid stream topic".into()).into_problem_response();
+    };
+    // `nowplaying-name:<username>` resolves to the id topic so clients that
+    // only know the username (e.g. the web dashboard) can subscribe without
+    // an extra lookup. Hub publishes always use the id form.
+    let topic: String = if kind == "nowplaying-name" {
+        let db = &state.db;
+        match users::find_user_by_name(db, target_id).await {
+            Ok(user) => format!("nowplaying:{}", user.id),
+            Err(_) => return ApiError::NotFound.into_problem_response(),
+        }
+    } else {
+        topic
     };
     let Some((kind, target_id)) = topic.split_once(':') else {
         return ApiError::BadRequest("invalid stream topic".into()).into_problem_response();
