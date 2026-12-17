@@ -777,6 +777,8 @@ async fn openapi_document_is_served() {
     assert!(doc["paths"]["/api/v1/users/{name}/tokens"]["delete"].is_object());
     assert!(doc["paths"]["/api/v1/admin/users"].is_object());
     assert!(doc["paths"]["/api/v1/admin/users/{id}/suspension"].is_object());
+    assert!(doc["paths"]["/api/v1/admin/storage"].is_object());
+    assert!(doc["paths"]["/api/v1/admin/host"].is_object());
 
     let (status, body) = call(
         &app,
@@ -2639,4 +2641,121 @@ async fn main_admin_manages_admins_and_profiles_mark_them() {
         let profile: Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(profile["is_admin"], expected, "{username}");
     }
+}
+
+#[tokio::test]
+async fn admin_storage_usage_lists_per_user_sizes() {
+    let app = router(state().await);
+
+    async fn register_and_login(app: &axum::Router, username: &str) -> String {
+        let (status, _) = call(
+            app,
+            json_req(
+                "POST",
+                "/api/v1/users",
+                None,
+                &serde_json::json!({
+                    "username": username,
+                    "password": "password123",
+                    "recommendation_seeds": {"genres": ["ambient", "indie"], "artists": []}
+                }),
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let (_, body) = call(
+            app,
+            json_req(
+                "POST",
+                "/api/v1/session/login",
+                None,
+                &serde_json::json!({"username": username, "password": "password123"}),
+            ),
+        )
+        .await;
+        serde_json::from_slice::<Value>(&body).unwrap()["token"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    // First registered user is admin; second is a regular member.
+    let admin_token = register_and_login(&app, "storageadmin").await;
+    let member_token = register_and_login(&app, "storagemember").await;
+
+    // One scrobble so the admin row carries listen bytes and a count.
+    let (status, _) = call(
+        &app,
+        json_req(
+            "POST",
+            "/api/v1/users/storageadmin/listens",
+            Some(&admin_token),
+            &serde_json::json!({"artist": "Slowdive", "track": "Alison"}),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    async fn get_storage(app: &axum::Router, token: &str) -> (StatusCode, Value) {
+        let (status, body) = call(
+            app,
+            Request::builder()
+                .method("GET")
+                .uri("/api/v1/admin/storage")
+                .header("authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        let json: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+        (status, json)
+    }
+
+    let (status, doc) = get_storage(&app, &admin_token).await;
+    assert_eq!(status, StatusCode::OK);
+    let items = doc["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    let admin = items
+        .iter()
+        .find(|item| item["username"] == "storageadmin")
+        .unwrap();
+    assert_eq!(admin["listens"], 1);
+    assert!(admin["bytes"].as_i64().unwrap() > 0);
+    let member = items
+        .iter()
+        .find(|item| item["username"] == "storagemember")
+        .unwrap();
+    assert_eq!(member["listens"], 0);
+
+    // Non-admins are refused.
+    let (status, _) = get_storage(&app, &member_token).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    // Host statistics: admins get readings, members are refused.
+    let (status, body) = call(
+        &app,
+        Request::builder()
+            .method("GET")
+            .uri("/api/v1/admin/host")
+            .header("authorization", format!("Bearer {admin_token}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let host: Value = serde_json::from_slice(&body).unwrap();
+    assert!(host.get("uptime_seconds").is_some());
+    assert!(host.get("memory_total_bytes").is_some());
+    assert!(host.get("db_bytes").is_some());
+    let (status, _) = call(
+        &app,
+        Request::builder()
+            .method("GET")
+            .uri("/api/v1/admin/host")
+            .header("authorization", format!("Bearer {member_token}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
 }

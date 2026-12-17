@@ -4,6 +4,7 @@ pub mod as12;
 pub mod authn;
 pub mod embeddings;
 pub mod errors;
+pub mod host;
 pub mod hygiene;
 pub mod lastfm;
 pub mod lastfm_read;
@@ -96,6 +97,8 @@ pub fn router(state: AppState) -> Router {
             "/api/v1/admin/settings",
             get(native::admin_get_settings).patch(native::admin_update_settings),
         )
+        .route("/api/v1/admin/storage", get(native::admin_storage_usage))
+        .route("/api/v1/admin/host", get(native::admin_host_stats))
         .route("/api/v1/admin/lockouts", get(native::admin_list_lockouts))
         .route(
             "/api/v1/admin/lockouts/{username}",

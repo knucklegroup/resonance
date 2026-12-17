@@ -29,6 +29,8 @@ use utoipa::{Modify, OpenApi};
         crate::native::change_password,
         crate::native::delete_user_data,
         crate::native::admin_list_users,
+        crate::native::admin_storage_usage,
+        crate::native::admin_host_stats,
         crate::native::admin_set_suspension,
         crate::native::approve_token,
         crate::native::list_listens,

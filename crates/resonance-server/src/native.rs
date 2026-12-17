@@ -12,12 +12,13 @@ use axum::{
     Json,
 };
 use chrono::{TimeZone, Utc};
-use resonance_db::{api_keys, listens, social, users};
+use resonance_db::{api_keys, listens, social, storage, users};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use utoipa::{IntoParams, ToSchema};
 
 use crate::errors::{ApiError, ProblemDetails};
+use crate::host;
 use crate::state::AppState;
 
 const DEFAULT_NOW_PLAYING_TTL_SECS: i64 = 180;
@@ -2793,6 +2794,75 @@ pub async fn admin_list_users(State(state): State<AppState>, headers: HeaderMap)
         .into_response(),
         Err(error) => ApiError::from(error).into_problem_response(),
     }
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/storage",
+    tag = "admin",
+    security(("bearerAuth" = []), ("apiKeyAuth" = [])),
+    responses(
+        (status = 200, description = "Per-user stored-content sizes", body = serde_json::Value),
+        (status = 403, description = "Admin role required", body = ProblemDetails)
+    )
+)]
+pub async fn admin_storage_usage(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let caller = match native_auth(&state, &headers, "read").await {
+        Ok(user) => user,
+        Err(error) => return error,
+    };
+    let db = &state.db;
+    if let Err(error) = require_admin(db, &caller).await {
+        return error;
+    }
+    match storage::user_storage_usage(db).await {
+        Ok(items) => Json(serde_json::json!({
+            "items": items.into_iter().map(|entry| serde_json::json!({
+                "id": entry.user_id,
+                "username": entry.username,
+                "display_name": entry.display_name,
+                "bytes": entry.bytes,
+                "listens": entry.listens,
+            })).collect::<Vec<_>>(),
+        }))
+        .into_response(),
+        Err(error) => ApiError::from(error).into_problem_response(),
+    }
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/host",
+    tag = "admin",
+    security(("bearerAuth" = []), ("apiKeyAuth" = [])),
+    responses(
+        (status = 200, description = "VPS host statistics", body = serde_json::Value),
+        (status = 403, description = "Admin role required", body = ProblemDetails)
+    )
+)]
+pub async fn admin_host_stats(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let caller = match native_auth(&state, &headers, "read").await {
+        Ok(user) => user,
+        Err(error) => return error,
+    };
+    let db = &state.db;
+    if let Err(error) = require_admin(db, &caller).await {
+        return error;
+    }
+    let stats = host::gather(db).await;
+    Json(serde_json::json!({
+        "cpu_count": stats.cpu_count,
+        "load_1": stats.load_1,
+        "load_5": stats.load_5,
+        "load_15": stats.load_15,
+        "memory_total_bytes": stats.memory_total_bytes,
+        "memory_available_bytes": stats.memory_available_bytes,
+        "disk_total_bytes": stats.disk_total_bytes,
+        "disk_available_bytes": stats.disk_available_bytes,
+        "db_bytes": stats.db_bytes,
+        "uptime_seconds": stats.uptime_seconds,
+    }))
+    .into_response()
 }
 
 #[utoipa::path(

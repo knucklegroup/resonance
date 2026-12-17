@@ -14,6 +14,7 @@ pub mod schema;
 pub mod settings;
 pub mod social;
 pub mod stats;
+pub mod storage;
 pub mod users;
 
 use thiserror::Error;
