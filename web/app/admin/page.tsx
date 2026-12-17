@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
-import { formatNumber } from "@/lib/format";
+import { formatBytes, formatNumber, formatUptime } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import { useApi } from "@/lib/use-api";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +39,32 @@ interface Lockout {
   failures: number;
   locked_until: number;
   locked: boolean;
+}
+
+interface StorageEntry {
+  id: string;
+  username: string;
+  display_name: string;
+  bytes: number;
+  listens: number;
+}
+
+interface HostStats {
+  cpu_count: number | null;
+  load_1: number | null;
+  load_5: number | null;
+  load_15: number | null;
+  memory_total_bytes: number | null;
+  memory_available_bytes: number | null;
+  disk_total_bytes: number | null;
+  disk_available_bytes: number | null;
+  db_bytes: number | null;
+  uptime_seconds: number | null;
+}
+
+function usagePercent(used: number | null, total: number | null): number | null {
+  if (used == null || total == null || total <= 0) return null;
+  return Math.min(100, Math.max(0, (used / total) * 100));
 }
 
 interface ProviderInfo {
@@ -111,11 +137,26 @@ export default function AdminPage() {
   );
   const serverSettings = useApi<ServerSettings>(session ? "/api/v1/admin/settings" : null);
   const lockouts = useApi<{ items: Lockout[] }>(session ? "/api/v1/admin/lockouts" : null);
+  const storage = useApi<{ items: StorageEntry[] }>(
+    session ? "/api/v1/admin/storage" : null,
+  );
+  const host = useApi<HostStats>(session ? "/api/v1/admin/host" : null);
 
   const mainAdmin = accounts.data?.items.find((a) => a.is_main_admin) ?? null;
   const iAmMainAdmin = mainAdmin?.username === session?.username;
 
   if (!session) return null;
+
+  const memUsed =
+    host.data?.memory_total_bytes != null && host.data?.memory_available_bytes != null
+      ? host.data.memory_total_bytes - host.data.memory_available_bytes
+      : null;
+  const memPercent = usagePercent(memUsed, host.data?.memory_total_bytes ?? null);
+  const diskUsed =
+    host.data?.disk_total_bytes != null && host.data?.disk_available_bytes != null
+      ? host.data.disk_total_bytes - host.data.disk_available_bytes
+      : null;
+  const diskPercent = usagePercent(diskUsed, host.data?.disk_total_bytes ?? null);
 
   async function saveProvider() {
     setProviderMessage(null);
@@ -501,6 +542,138 @@ export default function AdminPage() {
           {settingsNote && (
             <p role="status" className="text-xs text-muted-foreground">
               {settingsNote}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            Storage (
+            {formatBytes((storage.data?.items ?? []).reduce((sum, entry) => sum + entry.bytes, 0))}
+            )
+          </CardTitle>
+          <CardDescription>
+            Estimated stored content per account, largest first. Avatars, backdrops,
+            scrobbles, and settings all live in the database; sizes exclude index
+            and row overhead.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 text-sm">
+          {(storage.data?.items ?? []).map((entry) => (
+            <div
+              key={entry.id}
+              className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-2 last:border-0"
+            >
+              <div className="min-w-0">
+                <p className="truncate font-medium">
+                  {entry.display_name}{" "}
+                  <span className="text-muted-foreground">@{entry.username}</span>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {formatNumber(entry.listens)} scrobble{entry.listens === 1 ? "" : "s"}
+                </p>
+              </div>
+              <p className="shrink-0 font-mono text-xs text-muted-foreground">
+                {formatBytes(entry.bytes)}
+              </p>
+            </div>
+          ))}
+          {storage.loading && <p className="text-xs text-muted-foreground">Loading…</p>}
+          {storage.data && storage.data.items.length === 0 && (
+            <p className="text-xs text-muted-foreground">No accounts yet.</p>
+          )}
+          {storage.error && (
+            <p className="text-xs text-muted-foreground">
+              Storage visibility requires an administrator account.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>VPS host</CardTitle>
+          <CardDescription>
+            Live system readings from the server. Unavailable readings show as —.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 text-sm">
+          {host.data && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="font-medium">CPU</p>
+                <p className="text-xs text-muted-foreground">
+                  {host.data.cpu_count != null ? `${host.data.cpu_count} cores` : "—"}
+                  {host.data.load_1 != null &&
+                    host.data.load_5 != null &&
+                    host.data.load_15 != null &&
+                    ` · load ${host.data.load_1.toFixed(2)} / ${host.data.load_5.toFixed(2)} / ${host.data.load_15.toFixed(2)}`}
+                </p>
+              </div>
+              <div className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="font-medium">Memory</p>
+                  <p className="text-xs text-muted-foreground">
+                    {memUsed != null && host.data.memory_total_bytes != null
+                      ? `${formatBytes(memUsed)} of ${formatBytes(host.data.memory_total_bytes)}`
+                      : "—"}
+                  </p>
+                </div>
+                {memPercent != null && (
+                  <div
+                    className="h-2 overflow-hidden rounded-full bg-muted"
+                    role="img"
+                    aria-label={`Memory ${Math.round(memPercent)}% used`}
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{ width: `${memPercent}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="font-medium">Disk (/)</p>
+                  <p className="text-xs text-muted-foreground">
+                    {diskUsed != null && host.data.disk_total_bytes != null
+                      ? `${formatBytes(diskUsed)} of ${formatBytes(host.data.disk_total_bytes)}`
+                      : "—"}
+                  </p>
+                </div>
+                {diskPercent != null && (
+                  <div
+                    className="h-2 overflow-hidden rounded-full bg-muted"
+                    role="img"
+                    aria-label={`Disk ${Math.round(diskPercent)}% used`}
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{ width: `${diskPercent}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="font-medium">Database</p>
+                <p className="font-mono text-xs text-muted-foreground">
+                  {host.data.db_bytes != null ? formatBytes(host.data.db_bytes) : "—"}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="font-medium">Uptime</p>
+                <p className="text-xs text-muted-foreground">
+                  {host.data.uptime_seconds != null
+                    ? formatUptime(host.data.uptime_seconds)
+                    : "—"}
+                </p>
+              </div>
+            </>
+          )}
+          {host.loading && <p className="text-xs text-muted-foreground">Loading…</p>}
+          {host.error && (
+            <p className="text-xs text-muted-foreground">
+              Host statistics require an administrator account.
             </p>
           )}
         </CardContent>
